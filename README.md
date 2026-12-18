@@ -3,63 +3,55 @@
 </p>
 
 <p align="center">
-  <b>👻 GhostShare</b><br />
-  <strong>System-level privacy shield that strips tracking parameters from copied links in real-time.</strong>
+  <b>GhostShare</b><br />
+  <strong>System-level LSPosed module that removes tracking parameters from URLs in real time.</strong>
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Platform-Android%209%2B-brightgreen?style=flat-square" alt="Android" />
-  <img src="https://img.shields.io/badge/Framework-LSPosed-blue?style=flat-square" alt="LSPosed" />
-  <img src="https://img.shields.io/badge/UI-Material%203%20Dynamic%20Colors-purple?style=flat-square" alt="Material 3" />
-  <img src="https://img.shields.io/badge/License-GPLv3-orange?style=flat-square" alt="License" />
+  <a href="https://github.com/BS1388/GhostShare/releases/latest"><img src="https://img.shields.io/github/v/release/BS1388/GhostShare?label=Version&color=0A66C2&style=flat-square" alt="Latest Release" /></a>
+  <img src="https://img.shields.io/badge/Platform-Android%209%2B-3DDC84?style=flat-square" alt="Android 9+" />
+  <img src="https://img.shields.io/badge/API-libxposed%20102-4285F4?style=flat-square" alt="libxposed API 102" />
+  <a href="https://github.com/BS1388/GhostShare/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-GPLv3-F57C00?style=flat-square" alt="GPLv3 License" /></a>
 </p>
 
 ---
 
-**✨ Overview**
+**Overview**
 
-**GhostShare** is an ultra-lightweight, battery-friendly LSPosed module hooked directly into `system_server`. It automatically monitors clipboard operations and cleans telemetry, affiliate, and analytical tracking tags from URLs without breaking essential parameters or requiring root background services.
+**GhostShare** (`io.github.bs1388.ghostshare`) is an LSPosed privacy module that runs directly inside `system_server`. Rather than running a persistent background service or accessibility listener, it intercepts link operations at the system level and strips tracking, referral, and affiliate parameters while preserving functional query parameters.
 
-**🚀 Key Features**
+**How It Works**
 
-* **Zero Overhead ($O(N)$ fast-path):** Bypasses non-URL clips instantly; zero battery drain.
-* **Deep System Hook:** Runs securely inside `system_server` with zero memory leaks (`ThreadLocal` sanitation).
-* **Silent & Non-intrusive:** 5-second silent notification with an instant **Undo** button.
-* **Preserves Media States:** Retains crucial parameters like YouTube timestamps (`t=`, `start=`) and playlist indexes.
-* **Material You (Dynamic Colors):** Follows system palette, dark/light themes, and edge-to-edge aesthetics.
-* **Per-app settings:** *Enable per-app* cleans links only for the apps you choose, *Bypass Mode* never touches links copied from the apps you choose.
-* **My Parameters:** the tracking-parameter list is data, not code. See, add and remove parameters (a trailing `*` matches a prefix) or restore the defaults.
-* **Excluded websites:** links from the websites you add (subdomains included) are never changed.
-* **Update lists:** an update button in My Parameters and Excluded websites fetches the latest lists from GhostShare, AdGuard and ClearURLs, or from a link you add yourself (parameters you removed stay removed). Sources can be reordered, and the order is remembered. The network is used only when you tap a source.
-* **Site rules:** per-website rules to always keep or additionally remove specific parameters (for example keep `t` on one site, or remove `foo` on another). Rules cover the site and its subdomains, and a keep rule always wins.
-* **Link test:** paste a link inside the app to see the cleaned result and exactly which parameters were removed, using your current settings.
-* **Quick Settings tile:** add the Quick Restore Notification tile to your Quick Settings panel to turn the 5-second restore notification on or off without opening the app.
-* **JSON backup:** export and import your parameters and exceptions through the system file picker, with overwrite or merge on import.
-* **Redirect links:** unwraps wrapper links (`l.facebook.com`, `google.com/url`, `youtube.com/redirect`, `out.reddit.com`, ...) to the real destination.
-* **Live changes:** every change is applied immediately, no reboot needed (after the first reboot that loads the updated module).
+* **Clipboard Interception:** Hooks `ClipboardService` (`setPrimaryClip` variants) inside `system_server`. Non-URL text bypasses immediately on a fast path, re-entrancy is isolated with `ThreadLocal` guards, and a silent 5-second notification offers one-tap **Undo** to restore the exact original link without re-cleaning.
+* **Share Sheet Interception (Optional, Off by Default):** Hooks `ActivityTaskManagerService` / `ActivityManagerService` to clean URLs inside `ACTION_SEND`, `ACTION_SEND_MULTIPLE`, and `ACTION_CHOOSER` intents (`EXTRA_TEXT`, `EXTRA_HTML_TEXT`, `ClipData`, and nested `EXTRA_INTENT`) before delivery to the receiving app, without altering media streams or custom `Parcelable` extras.
+* **Instagram `/share/` Resolution (Optional, Off by Default):** Resolves `instagram.com/share/` short links asynchronously on a background thread using cookie-free `HTTPS` `HEAD` requests (strict timeouts, hop limit, and `instagram.com` domain allowlist), extracting `next=` when redirected to a login page. A sequence counter and clipboard check ensure newer copies or undone clips are never overwritten.
 
-**🌐 Supported Platforms**
+**Cleaning & Rule Priority Logic**
 
-* **Instagram:** every query parameter is removed, except the functional ones (`img_index`, `story_media_id`, `next`, `q`)
-* **YouTube & YouTube Music:** `si`, `feature`, timestamp preserved
-* **X (Twitter):** `s`, `t`, `ref_src`
-* **TikTok & Google Analytics:** `_r`, `_t`, `gclid`, `fbclid`
-* **Reddit & Pinterest**
-* **Spotify & SoundCloud**
+1. **App Scope:** Checks the calling package against *Per-App Mode* (clean only selected apps) and *Bypass Mode* (never clean selected apps).
+2. **Exception Domains:** Links from excluded domains and their subdomains are left untouched across clipboard cleaning, redirect unwrapping, short-link resolution, and share interception.
+3. **Redirect Unwrapping:** Wrapper links (`l.facebook.com`, `google.com/url`, `youtube.com/redirect`, `out.reddit.com`, etc.) are unwrapped (up to 3 nested levels within a 40 ms time budget) and the real destination is cleaned.
+4. **Site Rules:** Per-domain and subdomain **Always Keep** and **Also Remove** rules apply next. **Always Keep** always wins over **Also Remove** and the global parameter list. A lone `*` matches all parameters on that site.
+5. **Tracking Parameters:** Remaining query and fragment parameters (including nested URLs) are matched against exact names and trailing-`*` prefix wildcards. Functional parameters (such as YouTube `v`, `t`, `start`, `list`, `index` and Reddit `context`) are preserved, and deleted defaults stay suppressed even after online updates.
 
-**📥 Installation**
+**Key Features**
 
-1. Install [LSPosed Framework](https://github.com/LSPosed/LSPosed).
-2. Download and install the latest `GhostShare.apk` from [Releases](https://github.com/BS1388/GhostShare/releases).
-3. Enable **GhostShare** in LSPosed Manager (Target: `System Framework` / `system_server`).
-4. Reboot your phone or soft-restart the framework.
+* **Rule Management:** Add, edit, pin, and bulk-manage parameters, exception domains, site rules, and redirect rules.
+* **Online Rule Sources:** Fetch rules on demand from GhostShare, AdGuard, ClearURLs, or custom URLs (custom sources can be edited, reordered, and deleted). Network access happens only when you trigger an update or enable short-link resolution.
+* **Link Tester:** Paste a link inside the app to preview the cleaned URL, removed parameters, unwrapped redirects, and short-link resolution using your active settings.
+* **JSON Backup & Restore:** Export and import your configuration via the system file picker in Overwrite or Merge mode.
+* **Quick Settings Tile:** Toggle the 5-second restore notification directly from Android Quick Settings.
+* **Localization & Updates:** Full Persian and English interface with Material You dynamic colors and an in-app GitHub Releases update check.
+
+**Installation**
+
+1. Install an LSPosed-compatible framework supporting **libxposed API 101–102** (such as [LSPosed](https://github.com/LSPosed/LSPosed)).
+2. Download and install the APK from the [latest release](https://github.com/BS1388/GhostShare/releases/latest).
+3. Enable **GhostShare** in **LSPosed Manager** with scope set to **System Framework (`system`)** only.
+4. Reboot once to load the module into `system_server`.
 
 ---
 
-**📄 License**
+**License**
 
-Copyright (C) 2026 [BS1388](https://github.com/BS1388). Licensed under the GNU GPLv3.
-
----
-
-Developed by [BS1388](https://github.com/BS1388)
+Copyright (C) 2026 [BS1388](https://github.com/BS1388). Licensed under the [GNU GPLv3](https://github.com/BS1388/GhostShare/blob/main/LICENSE).
